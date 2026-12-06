@@ -85,12 +85,12 @@ export async function getStockMap(): Promise<Record<string, number>> {
       const tipo = parseValue(doc.fields.tipo) as string
       const ubicacion = parseValue(doc.fields.ubicacion) as string
       if (ubicacion !== 'PRINCIPAL') continue
-      if (tipo !== 'COMPRA' && tipo !== 'VENTA') continue
+      if (tipo !== 'COMPRA' && tipo !== 'VENTA' && tipo !== 'AJUSTE') continue
       const items = parseValue(doc.fields.items) as Array<{ productoId: string; cantidad: number }> | null
       if (!items) continue
       for (const item of items) {
         if (!stock[item.productoId]) stock[item.productoId] = 0
-        stock[item.productoId] += tipo === 'COMPRA' ? item.cantidad : -item.cantidad
+        stock[item.productoId] += tipo === 'COMPRA' || tipo === 'AJUSTE' ? item.cantidad : -item.cantidad
       }
     }
     return stock

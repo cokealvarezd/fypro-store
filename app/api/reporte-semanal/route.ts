@@ -122,7 +122,7 @@ export async function GET(req: NextRequest) {
     if (m.ubicacion !== 'PRINCIPAL') continue
     for (const it of m.items) {
       if (!stock[it.productoId]) stock[it.productoId] = 0
-      stock[it.productoId] += m.tipo === 'COMPRA' ? it.cantidad : -it.cantidad
+      stock[it.productoId] += m.tipo === 'COMPRA' || m.tipo === 'AJUSTE' ? it.cantidad : -it.cantidad
     }
   }
 
