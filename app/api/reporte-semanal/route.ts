@@ -28,6 +28,7 @@ function parseValue(v: FSValue): unknown {
 type Movimiento = {
   tipo: string
   ubicacion: string
+  ubicacionDestino?: string | null
   fecha: string
   montoTotal?: number
   items: Array<{ productoId: string; cantidad: number; costo?: number }>
@@ -119,10 +120,17 @@ export async function GET(req: NextRequest) {
   // Stock actual en PRINCIPAL
   const stock: Record<string, number> = {}
   for (const m of movimientos) {
-    if (m.ubicacion !== 'PRINCIPAL') continue
     for (const it of m.items) {
-      if (!stock[it.productoId]) stock[it.productoId] = 0
-      stock[it.productoId] += m.tipo === 'COMPRA' || m.tipo === 'AJUSTE' ? it.cantidad : -it.cantidad
+      const cantidad = Number(it.cantidad) || 0
+      let delta = 0
+      if (m.tipo === 'TRASLADO') {
+        if (m.ubicacion === 'PRINCIPAL') delta -= cantidad
+        if (m.ubicacionDestino === 'PRINCIPAL') delta += cantidad
+      } else if (m.ubicacion === 'PRINCIPAL') {
+        if (m.tipo === 'COMPRA' || m.tipo === 'AJUSTE') delta = cantidad
+        else if (m.tipo === 'VENTA') delta = -cantidad
+      }
+      if (delta !== 0) stock[it.productoId] = (stock[it.productoId] ?? 0) + delta
     }
   }
 

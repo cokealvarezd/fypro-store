@@ -294,8 +294,14 @@ export async function POST(req: NextRequest) {
   }
 
   if (estado === 'pagada') {
+    // MP entrega quantity y unit_price como texto; se guardan siempre como número
     const itemsMP: Array<{ id: string; title: string; quantity: number; unit_price: number }> =
-      payment.additional_info?.items ?? []
+      (payment.additional_info?.items ?? []).map((i: { id: string; title: string; quantity: unknown; unit_price: unknown }) => ({
+        id: i.id,
+        title: i.title,
+        quantity: Number(i.quantity),
+        unit_price: Number(i.unit_price),
+      }))
 
     // La orden guarda los precios reales (sin descuento); MP es solo respaldo
     const itemsOrden = (orden.items ?? []).filter(i => i.productoId && i.cantidad)

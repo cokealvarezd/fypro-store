@@ -73,26 +73,40 @@ export async function getStockMap(): Promise<Record<string, number>> {
   const apiKey = process.env.FIREBASE_API_KEY
   if (!apiKey) return {}
   try {
-    const res = await fetch(`${BASE}/movimientos?pageSize=500&key=${apiKey}`, {
-      next: { revalidate: 60 },
-    })
-    if (!res.ok) return {}
-    const data = await res.json()
-    if (!data.documents) return {}
-
     const stock: Record<string, number> = {}
-    for (const doc of data.documents as { fields: Record<string, FSValue> }[]) {
-      const tipo = parseValue(doc.fields.tipo) as string
-      const ubicacion = parseValue(doc.fields.ubicacion) as string
-      if (ubicacion !== 'PRINCIPAL') continue
-      if (tipo !== 'COMPRA' && tipo !== 'VENTA' && tipo !== 'AJUSTE') continue
-      const items = parseValue(doc.fields.items) as Array<{ productoId: string; cantidad: number }> | null
-      if (!items) continue
-      for (const item of items) {
-        if (!stock[item.productoId]) stock[item.productoId] = 0
-        stock[item.productoId] += tipo === 'COMPRA' || tipo === 'AJUSTE' ? item.cantidad : -item.cantidad
+    let pageToken: string | undefined
+
+    do {
+      const res = await fetch(
+        `${BASE}/movimientos?pageSize=300${pageToken ? `&pageToken=${pageToken}` : ''}&key=${apiKey}`,
+        { next: { revalidate: 60 } },
+      )
+      if (!res.ok) return {}
+      const data = await res.json()
+
+      for (const doc of (data.documents ?? []) as { fields: Record<string, FSValue> }[]) {
+        const tipo = parseValue(doc.fields.tipo) as string
+        const ubicacion = parseValue(doc.fields.ubicacion) as string
+        const destino = doc.fields.ubicacionDestino ? (parseValue(doc.fields.ubicacionDestino) as string | null) : null
+        const items = parseValue(doc.fields.items) as Array<{ productoId: string; cantidad: number | string }> | null
+        if (!items) continue
+
+        for (const item of items) {
+          const cantidad = Number(item.cantidad) || 0
+          let delta = 0
+          if (tipo === 'TRASLADO') {
+            if (ubicacion === 'PRINCIPAL') delta -= cantidad
+            if (destino === 'PRINCIPAL') delta += cantidad
+          } else if (ubicacion === 'PRINCIPAL') {
+            if (tipo === 'COMPRA' || tipo === 'AJUSTE') delta = cantidad
+            else if (tipo === 'VENTA') delta = -cantidad
+          }
+          if (delta !== 0) stock[item.productoId] = (stock[item.productoId] ?? 0) + delta
+        }
       }
-    }
+      pageToken = data.nextPageToken
+    } while (pageToken)
+
     return stock
   } catch {
     return {}
